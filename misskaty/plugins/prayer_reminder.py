@@ -42,11 +42,14 @@ __HELP__ = """<b>Reminder sholat otomatis dari api.myquran.com</b>
 /prayerreminder sura - cari kota, lalu pilih lewat tombol
 /prayerreminder test - kirim contoh reminder ke target tersimpan
 
+Reminder juga menampilkan hitung mundur Ramadhan (tanggal perkiraan, menunggu sidang isbat).
 Setting disimpan per chat di database. Gunakan tombol panel untuk ON/OFF dan set target chat/topic.
 """
 
 CITY_LIST_URL = "https://api.myquran.com/v3/sholat/kabkota/semua"
 SCHEDULE_URL = "https://api.myquran.com/v3/sholat/jadwal/{city_id}/{date}?tz={timezone}"
+HIJRI_URL = "https://api.myquran.com/v3/cal/hijr/{date}?method=islamic-umalqura"
+RAMADHAN_URL = "https://api.myquran.com/v3/cal/ce/{year}-09-01?method=islamic-umalqura"
 WEEKDAYS_ID = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 MONTHS_ID = [
     "Januari",
@@ -93,7 +96,11 @@ def _prayer_label(prayer: str, now: datetime.datetime) -> str:
 
 
 def _format_reminder(
-    prayer: str, jadwal: dict, now: datetime.datetime, city_name: str
+    prayer: str,
+    jadwal: dict,
+    now: datetime.datetime,
+    city_name: str,
+    ramadhan: str = "",
 ) -> str:
     weekday = WEEKDAYS_ID[now.weekday()]
     month = MONTHS_ID[now.month - 1]
@@ -120,6 +127,7 @@ def _format_reminder(
         f"🕌 <b>Waktunya Sholat {escape(_prayer_label(prayer, now))}</b><br>"
         f"<b>Wilayah:</b> {escape(city_name)}<br>"
         f"<b>Tanggal:</b> {weekday}, {now.strftime('%d')} {month} {now.year}<br>"
+        f"{ramadhan}"
         f"{table}"
         "<aside>Sumber:<cite>Kemenag RI</cite></aside>"
     )
@@ -204,6 +212,32 @@ async def _get_cached_jadwal(config: dict, now: datetime.datetime) -> Optional[d
     if jadwal and all(key in jadwal for key in PRAYER_KEYS):
         await set_prayer_schedule(config["chat_id"], date_str, jadwal)
     return jadwal
+
+
+async def _get_ramadhan_line(now: datetime.datetime) -> str:
+    today = now.date()
+    cached = getattr(_get_ramadhan_line, "_cache", None)
+    if cached and cached[0] == today:
+        return cached[1]
+
+    try:
+        hijri = (await _fetch_json(HIJRI_URL.format(date=today.isoformat())))["data"]["hijr"]
+        if hijri["month"] == 9:
+            line = f"🌙 <b>Ramadhan {hijri['year']} H:</b> hari ke-{hijri['day']}<br>"
+        else:
+            year = hijri["year"] + (hijri["month"] > 9)
+            ce = (await _fetch_json(RAMADHAN_URL.format(year=year)))["data"]["ce"]
+            start = datetime.date(ce["year"], ce["month"], ce["day"])
+            line = (
+                f"🌙 <b>Menuju Ramadhan {year} H:</b> {(start - today).days} hari lagi "
+                f"(perkiraan {start.day} {MONTHS_ID[start.month - 1]} {start.year})<br>"
+            )
+    except (KeyError, TypeError, ValueError) as exc:
+        LOGGER.warning("Failed to build Ramadhan countdown: %r", exc)
+        return ""
+
+    setattr(_get_ramadhan_line, "_cache", (today, line))
+    return line
 
 
 async def _get_cities() -> list[dict]:
@@ -298,7 +332,8 @@ async def send_prayer_reminder(
     if not force and config.get("last_sent") == sent_key:
         return False
     kwargs = {"message_thread_id": config.get("thread_id")} if config.get("thread_id") else {}
-    html = _format_reminder(prayer, jadwal, now, config["city_name"])
+    ramadhan = await _get_ramadhan_line(now)
+    html = _format_reminder(prayer, jadwal, now, config["city_name"], ramadhan)
     if hasattr(app, "send_rich_message"):
         await app.send_rich_message(
             config["chat_id"],
