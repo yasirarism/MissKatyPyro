@@ -257,7 +257,7 @@ def _panel_text(config: dict) -> str:
         f"<emoji id=\"5776424837786374634\">🆔</emoji> <b>Kota:</b> {config['city_name']} (<code>{config['city_id']}</code>)\n"
         f"<emoji id=\"5877613700344450910\">⏲</emoji> <b>Timezone:</b> <code>{config['timezone']}</code>\n"
         f"<emoji id=\"5884510167986343350\">💬</emoji> <b>Chat ID:</b> <code>{config['chat_id'] or '-'}</code>\n"
-        f"<emoji id=\"5951584964305755220\">#</emoji> <b>Thread ID:</b> <code>{config['thread_id'] or '-'}</code>\n\n"
+        f"<emoji id=\"5951584964305755220\">#️⃣</emoji> <b>Thread ID:</b> <code>{config['thread_id'] or '-'}</code>\n\n"
         "Cari kota dengan command: <code>/prayerreminder nama kota</code>"
     )
 
