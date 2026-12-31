@@ -25,6 +25,7 @@ from misskaty import (
     scheduler,
 )
 from misskaty.helper.cleanmode import auto_clean
+from misskaty.helper.memguard import freeze_startup_objects, memory_watchdog
 from misskaty.helper.ytdl_helper import ensure_yt_cookies
 from misskaty.plugins import ALL_MODULES
 from misskaty.plugins.web_scraper import web
@@ -48,6 +49,9 @@ class BotBootstrap:
             if hasattr(imported_module, "__MODULE__") and imported_module.__MODULE__:
                 if hasattr(imported_module, "__HELP__") and imported_module.__HELP__:
                     HELPABLE[imported_module.__MODULE__.lower()] = imported_module
+        # Semua modul sudah termuat: objek ini hidup sampai proses berhenti,
+        # jadi bekukan agar tidak terus dipindai collector.
+        freeze_startup_objects()
 
     @staticmethod
     def build_modules_table() -> str:
@@ -115,6 +119,7 @@ class BotBootstrap:
         await self.init_web_collection()
         await self.handle_restart_message()
         asyncio.create_task(auto_clean())
+        asyncio.create_task(memory_watchdog())
         await idle()
 
 

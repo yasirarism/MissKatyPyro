@@ -11,8 +11,6 @@ from googletrans import Translator
 from typing import Union
 from urllib.parse import urlparse
 
-import cv2
-import numpy as np
 import psutil
 
 from misskaty import BOT_NAME, UBOT_NAME, botStartTime
@@ -283,6 +281,11 @@ def isValidURL(str):
 
 @asyncify
 def gen_trans_image(source, path):
+    # cv2 + numpy hanya dipakai di sini; import di dalam fungsi supaya ~43MB
+    # RSS tidak dibayar bot selama fitur ini tidak dipakai.
+    import cv2
+    import numpy as np
+
     # load image
     img = cv2.imread(source)
 
